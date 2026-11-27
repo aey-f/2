@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>นะน๊ะจัง - ระบบตรวจสอบและจัดการคิว</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mali (หัวข้อน่ารัก) & Kanit (เนื้อหาอ่านง่ายมินิมอล) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&family=Mali:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Supabase JS Client v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                        cute: ['Mali', 'cursive'],
+                    },
+                    colors: {
+                        // โทนสีเขียวธรรมชาติ น่ารักๆ
+                        pinky: {
+                            50: '#F2FBF5',
+                            100: '#DFF5E6',
+                            200: '#BCE8CC',
+                            300: '#8BD5A8',
+                            400: '#58BC82',
+                            500: '#359B62',
+                            600: '#267C4C',
+                        },
+                        cocoa: {
+                            800: '#274234',
+                            600: '#4F6E5D',
+                            400: '#83A190'
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 8px 25px -4px rgba(53, 155, 98, 0.14)',
+                        'card': '0 4px 15px -2px rgba(53, 155, 98, 0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F2FBF5;
+            color: #274234;
+            overflow-x: hidden;
+        }
+        .cute-border {
+            border: 1.5px solid #D3EFE0;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F2FBF5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #BCE8CC;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8BD5A8;
+        }
+        @keyframes pulse-gentle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .animate-gentle {
+            animation: pulse-gentle 2.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-pinky-200 selection:text-cocoa-800">
+
+    <!-- โครงสร้างหลักของเว็บไซต์ -->
+    <div class="flex-1 w-full max-w-2xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        
+        <!-- กรอบแอปหลัก -->
+        <div class="bg-white rounded-[2rem] shadow-soft cute-border overflow-hidden relative min-h-[680px]">
+
+            <!-- ========================================== -->
+            <!-- 1. มุมมองหน้าลูกค้า (Customer View) -->
+            <!-- ========================================== -->
+            <div id="customerView" class="p-4 sm:p-6 space-y-5">
+                
+                <!-- ส่วนหัว (Header) -->
+                <header class="flex items-center justify-between bg-pinky-50/70 px-3.5 py-2.5 rounded-2xl cute-border">
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="toggleDrawer(true)" class="w-10 h-10 rounded-xl bg-white hover:bg-pinky-100 text-pinky-500 flex items-center justify-center shadow-sm border border-pinky-100 transition-all active:scale-95 cursor-pointer" aria-label="เปิดเมนูด้านข้าง">
+                            <i class="ph-bold ph-list text-xl"></i>
+                        </button>
+                        <div class="flex items-center gap-2.5">
+                            <img id="customerHeaderLogo" src="https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png" onerror="this.src='https://placehold.co/80x80/DFF5E6/359B62?text=Logo'" alt="โลโก้ร้านนะน๊ะจัง" class="w-10 h-10 rounded-xl object-cover border border-pinky-200 bg-white">
+                            <div>
+                                <h1 class="font-cute font-bold text-base sm:text-lg text-cocoa-800 tracking-wide site-name-text leading-tight">นะน๊ะจัง</h1>
+                                <p id="headerSubtitleDisplay" class="text-[11px] text-cocoa-600 line-clamp-1">เช็คสถานะคิวงานเรียลไทม์ 🌿</p>
+                            </div>
+                        </div>
+                    </div>
+                    <span id="customerShopStatusBadge" class="text-[11px] bg-white px-2.5 py-1 rounded-full text-pinky-500 font-medium border border-pinky-100 shadow-sm flex items-center gap-1 shrink-0">
+                        <span id="customerShopStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span id="customerShopStatusText">เปิดรับคิว</span>
+                    </span>
+                </header>
+
+                <!-- แบนเนอร์ใส่เป็นรูปเต็มๆ กรอบ (Full Banner) ไม่มีตัวหนังสือ -->
+                <section id="sectionBanner" class="relative rounded-3xl overflow-hidden shadow-card cute-border bg-gradient-to-br from-pinky-100 to-pinky-50 h-48 sm:h-56">
+                    <img id="mainBannerFullImg" src="https://i.postimg.cc/NjBW9r18/mi-m-ch-x-39-20261127160405.png" onerror="this.src='https://placehold.co/600x300/DFF5E6/359B62?text=Banner'" alt="Banner นะน๊ะจัง" class="w-full h-full object-cover">
+                </section>
+
+                <!-- การ์ดสถิติ 2 ช่องคู่กัน -->
+                <section id="sectionStats" class="grid grid-cols-2 gap-3 sm:gap-4">
+                    <!-- การ์ดซ้าย: จำนวนคิวทั้งหมด -->
+                    <div class="bg-pinky-50/60 rounded-3xl p-4 cute-border shadow-card flex flex-col justify-between">
+                        <div class="flex items-center gap-2 text-cocoa-600">
+                            <div class="w-8 h-8 rounded-xl bg-pinky-100 text-pinky-500 flex items-center justify-center shrink-0">
+                                <i class="ph-fill ph-users-three text-lg"></i>
+                            </div>
+                            <span class="text-xs sm:text-sm font-medium">จำนวนคิวทั้งหมด</span>
+                        </div>
+                        <div class="mt-3 text-center py-1">
+                            <span id="statTotalQueues" class="font-cute font-bold text-2xl sm:text-3xl text-cocoa-800">0 คิว</span>
+                        </div>
+                        <div class="text-[11px] text-center text-cocoa-400 bg-white/80 rounded-full py-0.5">
+                            อัปเดตเรียลไทม์
+                        </div>
+                    </div>
+
+                    <!-- การ์ดขวา: ความคืบหน้าคิวที่กำลังทำ -->
+                    <div class="bg-pinky-50/60 rounded-3xl p-4 cute-border shadow-card flex flex-col justify-between">
+                        <div class="flex items-center gap-2 text-cocoa-600">
+                            <div class="w-8 h-8 rounded-xl bg-pinky-100 text-pinky-500 flex items-center justify-center shrink-0">
+                                <i class="ph-bold ph-circle-notch animate-spin text-lg"></i>
+                            </div>
+                            <span class="text-xs sm:text-sm font-medium leading-tight">ความคืบหน้าคิวที่กำลังทำ</span>
+                        </div>
+                        <div class="mt-2 text-center">
+                            <span id="statCurrentDoingText" class="font-cute font-bold text-lg sm:text-xl text-pinky-500">คิวที่ - / 0</span>
+                        </div>
+                        <!-- Progress bar + % -->
+                        <div class="mt-1.5 flex items-center gap-2">
+                            <div class="flex-1 h-2.5 bg-white rounded-full overflow-hidden p-0.5 border border-pinky-100">
+                                <div id="statOverallProgressBar" class="h-full bg-gradient-to-r from-pinky-300 to-pinky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <span id="statOverallPercent" class="text-xs font-semibold text-cocoa-600">0%</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ปุ่มคู่: ค้นหาคิว & คิวที่เสร็จแล้ว -->
+                <section class="space-y-2.5">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="toggleSearchBox()" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-white hover:bg-pinky-50 text-cocoa-800 font-medium text-sm border-2 border-pinky-200 shadow-sm transition-all active:scale-95 cursor-pointer">
+                            <i class="ph-bold ph-magnifying-glass text-pinky-500"></i>
+                            <span>ค้นหาคิว</span>
+                        </button>
+                        <button type="button" id="btnToggleCompletedQueues" onclick="toggleCompletedQueuesView()" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-white hover:bg-pinky-50 text-cocoa-800 font-medium text-sm border-2 border-pinky-200 shadow-sm transition-all active:scale-95 cursor-pointer">
+                            <i id="completedBtnIcon" class="ph-bold ph-check-circle text-emerald-600 text-base"></i>
+                            <span id="completedBtnText">คิวที่ทำเสร็จแล้ว</span>
+                            <span id="completedBtnBadge" class="px-2 py-0.5 text-[11px] rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">0</span>
+                        </button>
+                    </div>
+
+                    <!-- ช่องพิมพ์ค้นหาคิว -->
+                    <div id="searchBoxContainer" class="hidden transition-all">
+                        <div class="relative flex items-center">
+                            <i class="ph-bold ph-magnifying-glass absolute left-4 text-pinky-400"></i>
+                            <input type="text" id="searchInput" oninput="renderCustomerQueues()" placeholder="พิมพ์เลขคิว หรือชื่อลูกค้า..." class="w-full pl-10 pr-20 py-2.5 rounded-2xl bg-pinky-50/80 border border-pinky-200 text-sm focus:outline-none focus:border-pinky-400 focus:bg-white transition-all">
+                            <button type="button" onclick="clearSearch()" class="absolute right-2.5 text-xs bg-pinky-100 hover:bg-pinky-200 text-pinky-600 px-2.5 py-1 rounded-xl font-medium cursor-pointer">
+                                ล้างคำค้น
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ส่วนแสดงรายการคิวทั้งหมด -->
+                <section id="sectionQueueList" class="space-y-3 pt-1">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 id="queueSectionTitleText" class="font-cute font-bold text-base sm:text-lg text-cocoa-800 flex items-center gap-1.5">
+                            รายการคิว
+                        </h3>
+                        <span id="labelTotalCount" class="text-xs sm:text-sm text-cocoa-600 font-medium">(ทั้งหมด 0 คิว)</span>
+                    </div>
+
+                    <!-- คอนเทนเนอร์ใส่การ์ดแต่ละคิว -->
+                    <div id="customerQueueCards" class="space-y-3 max-h-[360px] overflow-y-auto pr-1.5 py-0.5 scroll-smooth">
+                        <div class="bg-pinky-50/50 rounded-3xl p-8 text-center cute-border">
+                            <i class="ph-bold ph-spinner-gap animate-spin text-2xl text-pinky-500 mb-2"></i>
+                            <p class="text-xs text-cocoa-600">กำลังโหลดข้อมูลคิวจากระบบ...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ส่วนติดต่อร้าน -->
+                <section id="sectionContact" class="bg-pinky-50/70 rounded-3xl p-4 cute-border flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+                        <div class="w-10 h-10 rounded-2xl bg-white text-pinky-500 flex items-center justify-center shadow-sm border border-pinky-100 shrink-0">
+                            <i class="ph-fill ph-chat-circle-dots text-xl"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="font-cute font-bold text-sm text-cocoa-800">ต้องการสอบถามหรือจองคิวเพิ่ม?</h4>
+                            <p id="contactInfoDisplay" class="text-xs text-cocoa-600 truncate">https://www.facebook.com/amphiwa.keawpinta?</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                        <a id="contactLinkBtn" href="https://www.facebook.com/amphiwa.keawpinta?" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial text-center px-3.5 py-2 bg-white hover:bg-pinky-100 text-pinky-600 border border-pinky-200 text-xs font-medium rounded-full shadow-2xs transition-all">
+                            เปิดลิงก์ติดต่อ
+                        </a>
+                        <button type="button" onclick="copyContactText()" class="flex-1 sm:flex-initial px-4 py-2 bg-pinky-400 hover:bg-pinky-500 text-white text-xs font-medium rounded-full shadow-sm transition-all cursor-pointer">
+                            คัดลอก
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- 2. มุมมองหน้าแอดมิน (Admin View - ต้องล็อกอินก่อนเข้า) -->
+            <!-- ========================================== -->
+            <div id="adminView" class="hidden p-4 sm:p-6 space-y-5 bg-gradient-to-b from-pinky-50/40 to-white">
+                
+                <!-- ส่วนหัวแอดมิน (Header) -->
+                <header class="flex items-center justify-between bg-white px-3.5 py-2.5 rounded-2xl cute-border shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="toggleAdminMenuBox()" class="w-9 h-9 rounded-xl bg-pinky-50 hover:bg-pinky-100 text-pinky-500 flex items-center justify-center transition-all cursor-pointer" title="ซ่อน/แสดงเมนูแอดมิน">
+                            <i class="ph-bold ph-list text-lg"></i>
+                        </button>
+                        <img id="adminHeaderLogo" src="https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png" onerror="this.src='https://placehold.co/80x80/DFF5E6/359B62?text=Logo'" alt="โลโก้ร้าน" class="w-8 h-8 rounded-xl object-cover border border-pinky-200">
+                        <span class="text-pinky-200 font-light">|</span>
+                        <h1 class="font-cute font-bold text-base sm:text-lg text-cocoa-800">
+                            <span class="site-name-text">นะน๊ะจัง</span> <span class="text-xs font-sans font-normal text-pinky-600 bg-pinky-50 px-2 py-0.5 rounded-full border border-pinky-200">(แอดมิน)</span>
+                        </h1>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="switchViewMode('customer')" class="text-xs text-cocoa-600 hover:text-pinky-600 flex items-center gap-1 bg-pinky-50 px-2.5 py-1.5 rounded-full cursor-pointer">
+                            <i class="ph-bold ph-eye"></i> หน้าลูกค้า
+                        </button>
+                        <button type="button" onclick="logoutAdmin()" class="text-xs text-rose-600 hover:bg-rose-100 flex items-center gap-1 bg-rose-50 px-2.5 py-1.5 rounded-full cursor-pointer" title="ออกจากระบบแอดมิน">
+                            <i class="ph-bold ph-sign-out"></i> ออก
+                        </button>
+                    </div>
+                </header>
+
+                <!-- กล่องเมนูแอดมิน 4 แถว -->
+                <nav id="adminSubMenuBox" class="bg-pinky-50/90 p-2 rounded-2xl cute-border space-y-1">
+                    <button type="button" onclick="scrollToAdminSection('adminSummarySec')" class="admin-nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-xl bg-pinky-500 text-white text-xs sm:text-sm font-medium shadow-sm transition-all cursor-pointer">
+                        <i class="ph-fill ph-squares-four text-base"></i>
+                        <span>แดชบอร์ด & สรุปคิว</span>
+                    </button>
+                    <button type="button" onclick="scrollToAdminSection('adminQuickUpdateSec')" class="admin-nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-xl hover:bg-white text-cocoa-800 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                        <i class="ph-bold ph-arrows-counter-clockwise text-base text-pinky-500"></i>
+                        <span>อัปเดตสถานะด่วน</span>
+                    </button>
+                    <button type="button" onclick="scrollToAdminSection('adminManageTableSec')" class="admin-nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-xl hover:bg-white text-cocoa-800 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                        <i class="ph-bold ph-list-dashes text-base text-pinky-500"></i>
+                        <span>จัดการรายการคิว</span>
+                    </button>
+                    <button type="button" onclick="scrollToAdminSection('adminShopSettingsSec')" class="admin-nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-xl hover:bg-white text-cocoa-800 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                        <i class="ph-bold ph-gear text-base text-pinky-500"></i>
+                        <span>ตั้งค่าข้อมูลหน้าร้าน</span>
+                    </button>
+                </nav>
+
+                <!-- หมวดที่ 1: สรุปคิว -->
+                <section id="adminSummarySec" class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="font-cute font-bold text-base text-cocoa-800">สรุปคิว</h2>
+                        <!-- ปุ่มเปิด-ปิดรับคิวหลังบ้าน -->
+                        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full cute-border shadow-2xs">
+                            <span class="text-xs text-cocoa-600 font-medium">สถานะร้าน:</span>
+                            <button type="button" id="btnToggleAcceptingQueue" onclick="toggleAcceptingQueue()" class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">
+                                <span id="adminAcceptingDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <span id="adminAcceptingText">เปิดรับคิว</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+                        <!-- คิวทั้งหมด -->
+                        <div class="bg-white p-3 rounded-2xl cute-border shadow-card text-center flex flex-col items-center justify-center">
+                            <div class="w-8 h-8 rounded-xl bg-pinky-50 text-pinky-500 flex items-center justify-center mb-1">
+                                <i class="ph-fill ph-users text-lg"></i>
+                            </div>
+                            <span class="text-[11px] sm:text-xs text-cocoa-600">คิวทั้งหมด</span>
+                            <span id="adminStatTotal" class="font-cute font-bold text-xl sm:text-2xl text-cocoa-800 mt-0.5">0</span>
+                        </div>
+                        <!-- กำลังทำ -->
+                        <div class="bg-white p-3 rounded-2xl cute-border shadow-card text-center flex flex-col items-center justify-center">
+                            <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center mb-1">
+                                <i class="ph-fill ph-play text-lg"></i>
+                            </div>
+                            <span class="text-[11px] sm:text-xs text-cocoa-600">กำลังทำ</span>
+                            <span id="adminStatDoing" class="font-cute font-bold text-xl sm:text-2xl text-amber-500 mt-0.5">0</span>
+                        </div>
+                        <!-- เสร็จสิ้น -->
+                        <div class="bg-white p-3 rounded-2xl cute-border shadow-card text-center flex flex-col items-center justify-center">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-1">
+                                <i class="ph-bold ph-check text-lg"></i>
+                            </div>
+                            <span class="text-[11px] sm:text-xs text-cocoa-600">เสร็จสิ้น</span>
+                            <span id="adminStatDone" class="font-cute font-bold text-xl sm:text-2xl text-emerald-600 mt-0.5">0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- หมวดที่ 2: อัปเดตสถานะด่วน -->
+                <section id="adminQuickUpdateSec" class="bg-white p-4 sm:p-5 rounded-3xl cute-border shadow-card space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-cute font-bold text-base text-cocoa-800 flex items-center gap-1.5">
+                            <i class="ph-fill ph-magic-wand text-pinky-500"></i> อัปเดตสถานะ
+                        </h2>
+                        <span class="text-[11px] text-pinky-600 bg-pinky-50 px-2.5 py-0.5 rounded-full">บันทึกขึ้นฐานข้อมูลจริงทันที</span>
+                    </div>
+
+                    <div class="space-y-3">
+                        <!-- เลือกคิว -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-1.5 sm:gap-3">
+                            <label for="quickSelectQueue" class="text-xs sm:text-sm font-medium text-cocoa-600">เลือกคิว</label>
+                            <select id="quickSelectQueue" onchange="syncQuickUpdateForm()" class="sm:col-span-2 w-full px-3.5 py-2 rounded-xl bg-pinky-50/60 border border-pinky-200 text-sm text-cocoa-800 focus:outline-none focus:border-pinky-400">
+                                <!-- สร้างตัวเลือกด้วย JS -->
+                            </select>
+                        </div>
+
+                        <!-- เปลี่ยนสถานะเป็น -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-1.5 sm:gap-3">
+                            <label for="quickSelectStatus" class="text-xs sm:text-sm font-medium text-cocoa-600">เปลี่ยนสถานะเป็น</label>
+                            <select id="quickSelectStatus" onchange="autoAdjustProgressByStatus()" class="sm:col-span-2 w-full px-3.5 py-2 rounded-xl bg-pinky-50/60 border border-pinky-200 text-sm text-cocoa-800 focus:outline-none focus:border-pinky-400">
+                                <option value="เสร็จสิ้น">เสร็จสิ้น (ดำเนินการแล้ว)</option>
+                                <option value="กำลังทำ">กำลังทำ (กำลังดำเนินการตอนนี้)</option>
+                                <option value="รอดำเนินการ">รอดำเนินการ (รอคิว ลำดับถัดไป)</option>
+                                <option value="รอคิว">รอคิว (รอการเรียก)</option>
+                            </select>
+                        </div>
+
+                        <!-- ปรับเปอร์เซ็นต์ความคืบหน้าของคิว -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-1.5 sm:gap-3">
+                            <label for="quickProgressRange" class="text-xs sm:text-sm font-medium text-cocoa-600 flex justify-between sm:block">
+                                <span>ความคืบหน้าคิว</span>
+                                <span id="quickProgressLabel" class="text-pinky-500 font-bold sm:hidden">0%</span>
+                            </label>
+                            <div class="sm:col-span-2 flex items-center gap-3">
+                                <input type="range" id="quickProgressRange" min="0" max="100" value="0" oninput="document.getElementById('quickProgressLabel').innerText = this.value + '%'; document.getElementById('quickProgressLabelDesktop').innerText = this.value + '%';" class="w-full accent-pinky-500 cursor-pointer">
+                                <span id="quickProgressLabelDesktop" class="hidden sm:inline-block text-xs font-bold text-pinky-500 w-10 text-right">0%</span>
+                            </div>
+                        </div>
+
+                        <!-- รายละเอียดการอัปเดตงาน -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 items-start gap-1.5 sm:gap-3">
+                            <label for="quickUpdateDetail" class="text-xs sm:text-sm font-medium text-cocoa-600 sm:pt-2">รายละเอียดอัปเดต</label>
+                            <div class="sm:col-span-2">
+                                <textarea id="quickUpdateDetail" rows="2" placeholder="ระบุรายละเอียดความคืบหน้างานให้ลูกค้าทราบ..." class="w-full px-3.5 py-2 rounded-xl bg-pinky-50/60 border border-pinky-200 text-xs sm:text-sm text-cocoa-800 focus:outline-none focus:border-pinky-400"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- แนบรูปภาพงานที่อัปเดต -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 items-start gap-1.5 sm:gap-3">
+                            <label class="text-xs sm:text-sm font-medium text-cocoa-600 sm:pt-1.5">แนบรูปภาพงาน</label>
+                            <div class="sm:col-span-2 space-y-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pinky-100 hover:bg-pinky-200 text-pinky-600 text-xs font-medium transition-all">
+                                        <i class="ph-bold ph-image text-sm"></i>
+                                        <span>อัปโหลดรูปจากเครื่อง</span>
+                                        <input type="file" id="quickUpdateImageFile" accept="image/*" onchange="handleImageFileUpload(this, 'quickUpdateImageUrl', 'quickImagePreviewBox', 'quickImagePreviewImg')" class="hidden">
+                                    </label>
+                                    <input type="text" id="quickUpdateImageUrl" oninput="updateImagePreviewFromUrl(this.value, 'quickImagePreviewBox', 'quickImagePreviewImg')" placeholder="หรือวางลิงก์รูปภาพ (URL)..." class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-pinky-50/60 border border-pinky-200 text-xs text-cocoa-800 focus:outline-none focus:border-pinky-400">
+                                </div>
+                                <!-- ตัวอย่างรูปที่แนบ -->
+                                <div id="quickImagePreviewBox" class="hidden flex items-center gap-2.5 bg-pinky-50/70 p-2 rounded-xl border border-pinky-100 w-fit">
+                                    <img id="quickImagePreviewImg" src="" alt="Preview" class="w-12 h-12 rounded-lg object-cover border border-white shadow-2xs">
+                                    <button type="button" onclick="clearAttachedImage('quickUpdateImageUrl', 'quickUpdateImageFile', 'quickImagePreviewBox')" class="text-xs text-rose-500 hover:underline px-1.5 cursor-pointer">ลบรูป</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-1 text-center">
+                        <button type="button" id="btnApplyQuickUpdate" onclick="applyQuickStatusUpdate()" class="w-full sm:w-auto min-w-[180px] py-2.5 px-6 rounded-full bg-cocoa-800 hover:bg-pinky-500 text-white font-medium text-sm shadow-sm transition-all active:scale-95 cursor-pointer">
+                            อัปเดตสถานะ
+                        </button>
+                    </div>
+                </section>
+
+                <!-- หมวดที่ 3: จัดการรายการคิว -->
+                <section id="adminManageTableSec" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-cute font-bold text-base text-cocoa-800">จัดการรายการคิว</h2>
+                        <button type="button" onclick="openAddQueueModal()" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-pinky-400 hover:bg-pinky-500 text-white text-xs font-medium shadow-sm transition-all cursor-pointer">
+                            <i class="ph-bold ph-plus"></i> เพิ่มคิวใหม่
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-3xl cute-border shadow-card overflow-hidden">
+                        <div class="max-h-[340px] overflow-y-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="sticky top-0 z-10 bg-pinky-100 text-cocoa-800 text-xs sm:text-sm border-b border-pinky-200">
+                                    <tr>
+                                        <th class="py-3 px-4 font-semibold">คิวที่</th>
+                                        <th class="py-3 px-3 font-semibold">สถานะ</th>
+                                        <th class="py-3 px-4 font-semibold text-right">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminQueueTableBody" class="divide-y divide-pinky-100 text-xs sm:text-sm">
+                                    <!-- สร้างแถวด้วย JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- หมวดที่ 4: ตั้งค่าและแก้ไขจุดต่างๆ ของหน้าร้าน -->
+                <section id="adminShopSettingsSec" class="bg-pinky-50/80 p-4 sm:p-5 rounded-3xl cute-border space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-cute font-bold text-sm sm:text-base text-cocoa-800 flex items-center gap-1.5">
+                                <i class="ph-fill ph-paint-brush-broad text-pinky-500"></i> ตั้งค่าและแก้ไขจุดต่างๆ ของหน้าร้าน
+                            </h3>
+                            <p class="text-[11px] text-cocoa-600">แอดมินสามารถเปลี่ยนชื่อร้าน คำอธิบาย รูปโลโก้ แบนเนอร์ ยอดคิวรวม และช่องทางติดต่อได้เอง</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div>
+                            <label class="block text-cocoa-600 mb-1 font-medium">ชื่อเว็บไซต์ / ชื่อร้าน</label>
+                            <input type="text" id="settingSiteName" value="นะน๊ะจัง" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div>
+                            <label class="block text-cocoa-600 mb-1 font-medium">คำอธิบายใต้ชื่อร้าน</label>
+                            <input type="text" id="settingHeaderSubtitle" value="เช็คสถานะคิวงานเรียลไทม์ 🌿" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div>
+                            <label class="block text-cocoa-600 mb-1 font-medium">จำนวนคิวทั้งหมด (ที่แสดงการ์ดแรก)</label>
+                            <input type="number" id="settingTotalQueues" value="0" min="0" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div>
+                            <label class="block text-cocoa-600 mb-1 font-medium">จำนวนคิวเสร็จสะสมเดิม (ถ้ามี)</label>
+                            <input type="number" id="settingDoneBaseCount" value="0" min="0" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-cocoa-600 mb-1 font-medium">ลิงก์รูปภาพโลโก้ร้าน (URL)</label>
+                            <input type="text" id="settingLogoUrl" value="https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-cocoa-600 mb-1 font-medium">ลิงก์รูปภาพแบนเนอร์ (URL)</label>
+                            <input type="text" id="settingBannerImgUrl" value="https://i.postimg.cc/NjBW9r18/mi-m-ch-x-39-20261127160405.png" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-cocoa-600 mb-1 font-medium">ช่องทางติดต่อร้าน (ลิงก์หรือข้อความ)</label>
+                            <input type="text" id="settingContact" value="https://www.facebook.com/amphiwa.keawpinta?" class="w-full px-3 py-2 rounded-xl bg-white border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end pt-1">
+                        <button type="button" id="btnSaveSiteSettings" onclick="saveSiteSettings()" class="px-5 py-2 rounded-full bg-pinky-500 hover:bg-pinky-600 text-white text-xs font-medium shadow-sm transition-all cursor-pointer">
+                            บันทึกการตั้งค่าหน้าร้าน
+                        </button>
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- Modal 0: ล็อกอินเข้าสู่ระบบแอดมิน (Supabase Auth) -->
+    <!-- ========================================== -->
+    <div id="adminLoginModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-cocoa-800/40 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 cute-border shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-pinky-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-pinky-100 text-pinky-600 flex items-center justify-center">
+                        <i class="ph-bold ph-lock-key text-lg"></i>
+                    </div>
+                    <h3 class="font-cute font-bold text-base text-cocoa-800">เข้าสู่ระบบแอดมิน</h3>
+                </div>
+                <button type="button" onclick="closeAdminLoginModal()" class="w-8 h-8 rounded-full bg-pinky-50 hover:bg-pinky-100 text-cocoa-600 flex items-center justify-center cursor-pointer">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="space-y-3 text-xs sm:text-sm">
+                <p class="text-xs text-cocoa-600">กรุณากรอกอีเมลและรหัสผ่านแอดมินที่ลงทะเบียนในระบบเพื่อจัดการคิว</p>
+                <div>
+                    <label class="block text-cocoa-600 mb-1 font-medium">อีเมลแอดมิน</label>
+                    <input type="email" id="adminLoginEmail" required placeholder="admin@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-pinky-50/60 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                </div>
+                <div>
+                    <label class="block text-cocoa-600 mb-1 font-medium">รหัสผ่าน</label>
+                    <input type="password" id="adminLoginPassword" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-pinky-50/60 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                </div>
+                <div id="adminLoginErrorBox" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></div>
+                <div class="pt-1">
+                    <button type="submit" id="btnSubmitAdminLogin" class="w-full py-2.5 rounded-full bg-pinky-500 hover:bg-pinky-600 text-white font-medium text-sm shadow-sm transition-all cursor-pointer">
+                        เข้าสู่ระบบหลังบ้าน
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- Modal 1: ดูรายละเอียดคิว (สำหรับลูกค้า) -->
+    <!-- ========================================== -->
+    <div id="customerDetailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-cocoa-800/40 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 cute-border shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-pinky-100 pb-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="modalQueueBadge" class="px-3 py-1 rounded-xl bg-pinky-100 text-pinky-600 font-cute font-bold text-base">คิวที่ 1</span>
+                    <span id="modalUrgentBadge" class="hidden text-xs px-2.5 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-600 border border-rose-200 flex items-center gap-1">
+                        <i class="ph-fill ph-lightning"></i> คิวเร่งด่วน
+                    </span>
+                    <span id="modalStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full font-medium">รอคิว</span>
+                </div>
+                <button type="button" onclick="closeCustomerModal()" class="w-8 h-8 rounded-full bg-pinky-50 hover:bg-pinky-100 text-cocoa-600 flex items-center justify-center cursor-pointer">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-sm">
+                <div class="bg-pinky-50/70 p-3.5 rounded-2xl cute-border space-y-1.5">
+                    <div class="flex justify-between text-xs text-cocoa-600">
+                        <span>ชื่อลูกค้า / รายการ:</span>
+                        <span id="modalCustomerName" class="font-semibold text-cocoa-800 text-right">-</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-cocoa-600">
+                        <span>รายละเอียดสถานะ:</span>
+                        <span id="modalSubStatus" class="font-medium text-pinky-600 text-right">-</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-cocoa-600">
+                        <span>ระยะเวลาการทำงาน:</span>
+                        <span id="modalWorkDuration" class="font-medium text-cocoa-800 text-right">-</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-cocoa-600">
+                        <span>วันที่คาดว่าจะได้รับงาน:</span>
+                        <span id="modalExpectedDate" class="font-semibold text-pinky-600 text-right">-</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-cocoa-600">
+                        <span>เวลาอัปเดตล่าสุด:</span>
+                        <span id="modalUpdatedTime">-</span>
+                    </div>
+                </div>
+
+                <!-- แถบความคืบหน้าใน Modal -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-cocoa-600">ความคืบหน้าของคิวนี้</span>
+                        <span id="modalProgressText" class="text-pinky-500 font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-3 bg-pinky-50 rounded-full overflow-hidden p-0.5 border border-pinky-200">
+                        <div id="modalProgressBar" class="h-full bg-gradient-to-r from-pinky-300 to-pinky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-medium text-cocoa-600">รายละเอียด / หมายเหตุจากทางร้าน:</span>
+                        <button type="button" id="modalBtnViewImage" onclick="toggleCustomerWorkImage()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pinky-100 hover:bg-pinky-200 text-pinky-600 text-xs font-semibold transition-all shadow-2xs cursor-pointer">
+                            <i class="ph-fill ph-image text-sm"></i>
+                            <span>ดูรูปภาพงานที่อัปเดต</span>
+                        </button>
+                    </div>
+                    <p id="modalNote" class="text-xs text-cocoa-800 bg-white p-3 rounded-xl border border-pinky-100 leading-relaxed">-</p>
+                </div>
+
+                <!-- กล่องแสดงรูปภาพงานที่อัปเดต -->
+                <div id="modalWorkImageContainer" class="hidden bg-pinky-50/60 p-3 rounded-2xl cute-border space-y-2 text-center">
+                    <div class="flex items-center justify-between text-xs text-cocoa-600 px-1">
+                        <span class="font-medium flex items-center gap-1"><i class="ph-fill ph-sparkle text-pinky-500"></i> รูปภาพความคืบหน้างาน</span>
+                        <button type="button" onclick="toggleCustomerWorkImage()" class="text-pinky-500 hover:underline text-[11px] cursor-pointer">ซ่อนรูปภาพ</button>
+                    </div>
+                    <img id="modalWorkImageEl" src="" onerror="this.src='https://placehold.co/400x300/DFF5E6/359B62?text=Work+Image'" alt="รูปภาพงานที่อัปเดต" class="w-full max-h-60 object-contain rounded-xl bg-white border border-pinky-100 mx-auto shadow-sm">
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button type="button" onclick="closeCustomerModal()" class="w-full py-2.5 rounded-full bg-pinky-400 hover:bg-pinky-500 text-white text-sm font-medium shadow-sm transition-all cursor-pointer">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- Modal 2: ดู/แก้ไข หรือ เพิ่มคิว (สำหรับแอดมิน) -->
+    <!-- ========================================== -->
+    <div id="adminEditModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-cocoa-800/40 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 cute-border shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-pinky-100 pb-3">
+                <h3 id="adminModalTitle" class="font-cute font-bold text-base sm:text-lg text-cocoa-800">แก้ไขข้อมูลคิว</h3>
+                <button type="button" onclick="closeAdminEditModal()" class="w-8 h-8 rounded-full bg-pinky-50 hover:bg-pinky-100 text-cocoa-600 flex items-center justify-center cursor-pointer">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs sm:text-sm">
+                <input type="hidden" id="editQueueId">
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-cocoa-600 mb-1 font-medium">หมายเลขคิว</label>
+                        <input type="number" id="editQueueNumber" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400 font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-cocoa-600 mb-1 font-medium">สถานะหลัก</label>
+                        <select id="editQueueStatus" onchange="handleEditModalStatusChange()" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                            <option value="เสร็จสิ้น">เสร็จสิ้น</option>
+                            <option value="กำลังทำ">กำลังทำ</option>
+                            <option value="รอดำเนินการ">รอดำเนินการ</option>
+                            <option value="รอคิว">รอคิว</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- จุดติ๊กคิวเร่งด่วน -->
+                <div class="bg-rose-50/70 border border-rose-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                    <label for="editQueueUrgent" class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="editQueueUrgent" class="w-4 h-4 accent-rose-500 rounded cursor-pointer">
+                        <span class="font-medium text-rose-600 flex items-center gap-1">
+                            <i class="ph-fill ph-lightning"></i> คิวเร่งด่วน (Urgent Queue)
+                        </span>
+                    </label>
+                    <span class="text-[11px] text-rose-400">แสดงป้ายคิวเร่ง</span>
+                </div>
+
+                <div>
+                    <label class="block text-cocoa-600 mb-1 font-medium">ชื่อลูกค้า / รายการสั่งทำ</label>
+                    <input type="text" id="editCustomerName" placeholder="เช่น คุณเมย์ (งานคัสตอม)" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                </div>
+
+                <!-- ระยะเวลาการทำงาน และ วันที่คาดว่าจะได้รับงาน -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-cocoa-600 mb-1 font-medium">ระยะเวลาการทำงาน</label>
+                        <input type="text" id="editWorkDuration" placeholder="เช่น 2-3 วันทำการ" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                    </div>
+                    <div>
+                        <label class="block text-cocoa-600 mb-1 font-medium">วันที่คาดว่าจะได้รับงาน</label>
+                        <input type="date" id="editExpectedDate" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-cocoa-600 mb-1 font-medium">ข้อความอธิบายสถานะย่อย (แสดงบนการ์ด)</label>
+                    <input type="text" id="editQueueSubtitle" placeholder="เช่น กำลังดำเนินการตอนนี้ / รอคิว" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400">
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-cocoa-600 font-medium">ความคืบหน้า (%)</label>
+                        <span id="editModalPercentText" class="text-pinky-500 font-bold">0%</span>
+                    </div>
+                    <input type="range" id="editQueueProgress" min="0" max="100" value="0" oninput="document.getElementById('editModalPercentText').innerText = this.value + '%'" class="w-full accent-pinky-500">
+                </div>
+
+                <div>
+                    <label class="block text-cocoa-600 mb-1 font-medium">หมายเหตุเพิ่มเติม (แสดงเมื่อลูกค้ากดดูรายละเอียด)</label>
+                    <textarea id="editQueueNote" rows="2" class="w-full px-3 py-2 rounded-xl bg-pinky-50/50 border border-pinky-200 focus:outline-none focus:border-pinky-400"></textarea>
+                </div>
+
+                <!-- แนบรูปภาพงานในหน้าเพิ่ม/แก้ไขคิว -->
+                <div>
+                    <label class="block text-cocoa-600 mb-1 font-medium">รูปภาพงานที่อัปเดต</label>
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pinky-100 hover:bg-pinky-200 text-pinky-600 text-xs font-medium transition-all">
+                                <i class="ph-bold ph-image"></i>
+                                <span>อัปโหลดรูปภาพ</span>
+                                <input type="file" id="editQueueImageFile" accept="image/*" onchange="handleImageFileUpload(this, 'editQueueImageUrl', 'editImagePreviewBox', 'editImagePreviewImg')" class="hidden">
+                            </label>
+                            <input type="text" id="editQueueImageUrl" oninput="updateImagePreviewFromUrl(this.value, 'editImagePreviewBox', 'editImagePreviewImg')" placeholder="หรือวางลิงก์รูปภาพงาน..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl bg-pinky-50/50 border border-pinky-200 text-xs focus:outline-none focus:border-pinky-400">
+                        </div>
+                        <div id="editImagePreviewBox" class="hidden flex items-center gap-2.5 bg-pinky-50/70 p-2 rounded-xl border border-pinky-100 w-fit">
+                            <img id="editImagePreviewImg" src="" alt="Preview" class="w-12 h-12 rounded-lg object-cover border border-white">
+                            <button type="button" onclick="clearAttachedImage('editQueueImageUrl', 'editQueueImageFile', 'editImagePreviewBox')" class="text-xs text-rose-500 hover:underline px-1.5 cursor-pointer">ลบรูป</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-pinky-100">
+                <button type="button" id="btnDeleteQueue" onclick="deleteCurrentQueue()" class="px-3.5 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium transition-all cursor-pointer">
+                    ลบคิวนี้
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="closeAdminEditModal()" class="px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-cocoa-600 text-xs font-medium cursor-pointer">
+                        ยกเลิก
+                    </button>
+                    <button type="button" id="btnSaveAdminModal" onclick="saveAdminModalQueue()" class="px-5 py-2 rounded-full bg-pinky-500 hover:bg-pinky-600 text-white text-xs font-medium shadow-sm cursor-pointer">
+                        บันทึกข้อมูล
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- กล่องแจ้งเตือน (Toast Message) -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-cocoa-800 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5 text-xs sm:text-sm border border-pinky-300">
+        <i class="ph-fill ph-check-circle text-pinky-300 text-lg"></i>
+        <span id="toastMessageText">บันทึกข้อมูลเรียบร้อย</span>
+    </div>
+
+    <!-- ส่วนท้าย (Footer) -->
+    <footer class="text-center py-4 text-xs text-cocoa-400">
+        <p>© 2026 <span class="site-name-text font-medium text-pinky-500">นะน๊ะจัง</span> — ระบบตรวจสอบคิวออนไลน์ 🌿</p>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- เมนูด้านข้าง (Slide Drawer Menu) -->
+    <!-- ========================================== -->
+    <div id="drawerBackdrop" onclick="toggleDrawer(false)" class="fixed inset-0 z-50 hidden bg-cocoa-800/40 backdrop-blur-xs opacity-0 transition-opacity duration-300"></div>
+    <div id="sideDrawer" class="fixed top-0 left-0 bottom-0 z-50 w-72 bg-white shadow-2xl p-5 flex flex-col justify-between transform -translate-x-full transition-transform duration-300 cute-border border-r">
+        <div class="space-y-6">
+            <div class="flex items-center justify-between border-b border-pinky-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <img id="drawerLogoImg" src="https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png" onerror="this.src='https://placehold.co/60x60/DFF5E6/359B62?text=Logo'" alt="Logo" class="w-10 h-10 rounded-xl object-cover border border-pinky-200">
+                    <div>
+                        <h3 class="font-cute font-bold text-base text-cocoa-800 site-name-text">นะน๊ะจัง</h3>
+                        <p class="text-[11px] text-cocoa-400">เมนูหลัก (Drawer Menu)</p>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleDrawer(false)" class="w-8 h-8 rounded-full bg-pinky-50 hover:bg-pinky-100 text-cocoa-600 flex items-center justify-center cursor-pointer">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <nav class="space-y-1.5 text-sm font-medium text-cocoa-800">
+                <button type="button" id="menuOverview" onclick="navigateCustomerMenu('overview')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-pinky-50 transition-all cursor-pointer">
+                    <i class="ph-fill ph-house text-pinky-500 text-lg"></i>
+                    <span>ภาพรวม</span>
+                </button>
+                <button type="button" id="menuQueueList" onclick="navigateCustomerMenu('queuelist')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-pinky-50 transition-all cursor-pointer">
+                    <i class="ph-fill ph-list-dashes text-pinky-500 text-lg"></i>
+                    <span>รายการคิว</span>
+                </button>
+                <button type="button" id="menuContact" onclick="navigateCustomerMenu('contact')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-pinky-50 transition-all cursor-pointer">
+                    <i class="ph-fill ph-phone-call text-pinky-500 text-lg"></i>
+                    <span>ติดต่อร้าน</span>
+                </button>
+            </nav>
+        </div>
+
+        <div class="pt-4 border-t border-pinky-100 space-y-2">
+            <button type="button" onclick="requestAdminAccess(); toggleDrawer(false);" class="w-full py-2.5 px-4 rounded-full bg-pinky-100 hover:bg-pinky-200 text-pinky-700 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
+                <i class="ph-bold ph-shield-check text-base"></i>
+                <span id="drawerAdminBtnText">เข้าสู่หน้าแอดมิน (หลังบ้าน)</span>
+            </button>
+            <p class="text-[11px] text-center text-cocoa-400">นะน๊ะจัง • เชื่อมต่อฐานข้อมูลจริง 🌿</p>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JavaScript เชื่อมต่อ Supabase และจัดการระบบ -->
+    <!-- ========================================== -->
+    <script>
+        // 1. ตั้งค่าการเชื่อมต่อ Supabase โปรเจกต์ของคุณ
+        const SUPABASE_URL = 'https://amtwyikykrzlmjvornmb.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_g26u6siUdRZekUguqAl_kg_FEzoN-NT';
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+        // สถานะข้อมูลในหน่วยความจำ (ซิงค์กับ Supabase)
+        let shopConfig = {
+            siteName: 'นะน๊ะจัง',
+            headerSubtitle: 'เช็คสถานะคิวงานเรียลไทม์ 🌿',
+            logoUrl: 'https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png',
+            bannerImgUrl: 'https://i.postimg.cc/NjBW9r18/mi-m-ch-x-39-20261127160405.png',
+            contactText: 'https://www.facebook.com/amphiwa.keawpinta?',
+            isAcceptingQueues: true,
+            totalQueuesCount: 0,
+            overallProgressPercent: 0,
+            doneBaseCount: 0
+        };
+
+        let queueList = [];
+        let isAdminAuthenticated = false;
+        let isViewingCompletedQueues = false;
+
+        // 2. โหลดข้อมูลทั้งหมดจาก Supabase เมื่อเปิดเว็บ
+        async function initAppData() {
+            await Promise.all([
+                loadShopSettingsFromDB(),
+                loadQueuesFromDB(),
+                checkCurrentAdminSession()
+            ]);
+            updateAllStatsUI();
+            renderCustomerQueues();
+            if (isAdminAuthenticated) {
+                renderAdminPanel();
+            }
+            subscribeRealtimeChanges();
+        }
+
+        // ดึงข้อมูลการตั้งค่าหน้าร้านจากตาราง shop_settings
+        async function loadShopSettingsFromDB() {
+            try {
+                const { data, error } = await sb
+                    .from('shop_settings')
+                    .select('*')
+                    .eq('id', 1)
+                    .maybeSingle();
+
+                if (error) {
+                    console.error('Error loading shop_settings:', error.message);
+                    return;
+                }
+
+                if (data) {
+                    shopConfig.siteName = data.site_name || 'นะน๊ะจัง';
+                    shopConfig.headerSubtitle = data.header_subtitle || 'เช็คสถานะคิวงานเรียลไทม์ 🌿';
+                    shopConfig.logoUrl = data.logo_url || 'https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png';
+                    shopConfig.bannerImgUrl = data.banner_img_url || 'https://i.postimg.cc/NjBW9r18/mi-m-ch-x-39-20261127160405.png';
+                    shopConfig.contactText = data.contact_text || 'https://www.facebook.com/amphiwa.keawpinta?';
+                    shopConfig.isAcceptingQueues = data.is_accepting_queues !== false;
+                    shopConfig.totalQueuesCount = Number(data.total_queues_count || 0);
+                    shopConfig.overallProgressPercent = Number(data.overall_progress_percent || 0);
+                    shopConfig.doneBaseCount = Number(data.done_base_count || 0);
+
+                    // เติมค่าลงฟอร์มตั้งค่าหลังบ้าน
+                    document.getElementById('settingSiteName').value = shopConfig.siteName;
+                    document.getElementById('settingHeaderSubtitle').value = shopConfig.headerSubtitle;
+                    document.getElementById('settingTotalQueues').value = shopConfig.totalQueuesCount;
+                    document.getElementById('settingDoneBaseCount').value = shopConfig.doneBaseCount;
+                    document.getElementById('settingLogoUrl').value = shopConfig.logoUrl;
+                    document.getElementById('settingBannerImgUrl').value = shopConfig.bannerImgUrl;
+                    document.getElementById('settingContact').value = shopConfig.contactText;
+                }
+            } catch (err) {
+                console.error('Exception loading shop_settings:', err);
+            }
+        }
+
+        // ดึงรายการคิวจากตาราง queues
+        async function loadQueuesFromDB() {
+            try {
+                const { data, error } = await sb
+                    .from('queues')
+                    .select('*')
+                    .order('queue_number', { ascending: true })
+                    .order('id', { ascending: true });
+
+                if (error) {
+                    console.error('Error loading queues:', error.message);
+                    showToast('ไม่สามารถโหลดข้อมูลคิวได้ กรุณาลองรีเฟรชอีกครั้ง');
+                    return;
+                }
+
+                queueList = (data || []).map(row => ({
+                    id: row.id,
+                    number: Number(row.queue_number || 1),
+                    customerName: row.customer_name || 'ลูกค้าทั่วไป',
+                    status: row.status || 'รอคิว',
+                    subtitle: row.subtitle || 'รอการเรียก',
+                    progress: Number(row.progress || 0),
+                    showProgressBar: row.show_progress_bar !== false,
+                    isUrgent: Boolean(row.is_urgent),
+                    workDuration: row.work_duration || '2-3 วันทำการ',
+                    expectedDate: row.expected_date || '',
+                    imageUrl: row.image_url || '',
+                    note: row.note || '',
+                    updatedAt: formatTimeFromISO(row.updated_at)
+                }));
+            } catch (err) {
+                console.error('Exception loading queues:', err);
+            }
+        }
+
+        // 3. ระบบตรวจสอบสิทธิ์แอดมิน (Supabase Auth + ตาราง admin_users)
+        async function checkCurrentAdminSession() {
+            try {
+                const { data: { session } } = await sb.auth.getSession();
+                if (!session || !session.user) {
+                    isAdminAuthenticated = false;
+                    updateAdminDrawerLabel();
+                    return false;
+                }
+
+                // ตรวจสอบในตาราง admin_users ว่า UID นี้มีสิทธิ์แอดมินจริง
+                const { data: adminRow, error } = await sb
+                    .from('admin_users')
+                    .select('user_id, role')
+                    .eq('user_id', session.user.id)
+                    .maybeSingle();
+
+                if (error || !adminRow) {
+                    isAdminAuthenticated = false;
+                    updateAdminDrawerLabel();
+                    return false;
+                }
+
+                isAdminAuthenticated = true;
+                updateAdminDrawerLabel();
+                return true;
+            } catch (err) {
+                isAdminAuthenticated = false;
+                updateAdminDrawerLabel();
+                return false;
+            }
+        }
+
+        function updateAdminDrawerLabel() {
+            const labelEl = document.getElementById('drawerAdminBtnText');
+            if (labelEl) {
+                labelEl.innerText = isAdminAuthenticated
+                    ? 'จัดการระบบหลังบ้าน (แอดมิน)'
+                    : 'เข้าสู่ระบบแอดมิน (หลังบ้าน)';
+            }
+        }
+
+        async function requestAdminAccess() {
+            const ok = await checkCurrentAdminSession();
+            if (ok) {
+                switchViewMode('admin');
+            } else {
+                openAdminLoginModal();
+            }
+        }
+
+        function openAdminLoginModal() {
+            document.getElementById('adminLoginErrorBox').classList.add('hidden');
+            document.getElementById('adminLoginModal').classList.remove('hidden');
+        }
+
+        function closeAdminLoginModal() {
+            document.getElementById('adminLoginModal').classList.add('hidden');
+        }
+
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('adminLoginEmail').value.trim();
+            const password = document.getElementById('adminLoginPassword').value;
+            const errBox = document.getElementById('adminLoginErrorBox');
+            const submitBtn = document.getElementById('btnSubmitAdminLogin');
+
+            errBox.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'กำลังตรวจสอบสิทธิ์...';
+
+            try {
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) {
+                    errBox.innerText = 'เข้าสู่ระบบไม่สำเร็จ: ' + error.message;
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+
+                // เช็กสิทธิ์แอดมินในตาราง admin_users
+                const hasAdminRole = await checkCurrentAdminSession();
+                if (!hasAdminRole) {
+                    await sb.auth.signOut();
+                    errBox.innerText = 'บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ (Admin)';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+
+                closeAdminLoginModal();
+                switchViewMode('admin');
+                showToast('เข้าสู่ระบบแอดมินเรียบร้อยแล้วค่ะ 🌿');
+            } catch (err) {
+                errBox.innerText = 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่';
+                errBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'เข้าสู่ระบบหลังบ้าน';
+            }
+        }
+
+        async function logoutAdmin() {
+            await sb.auth.signOut();
+            isAdminAuthenticated = false;
+            updateAdminDrawerLabel();
+            switchViewMode('customer');
+            showToast('ออกจากระบบแอดมินเรียบร้อยแล้วค่ะ');
+        }
+
+        // 4. อัปเดตข้อมูลแบบเรียลไทม์ (Realtime Subscription)
+        function subscribeRealtimeChanges() {
+            sb.channel('public-db-changes')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'queues' }, async () => {
+                    await loadQueuesFromDB();
+                    updateAllStatsUI();
+                    renderCustomerQueues();
+                    if (isAdminAuthenticated) renderAdminPanel();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'shop_settings' }, async () => {
+                    await loadShopSettingsFromDB();
+                    updateAllStatsUI();
+                })
+                .subscribe();
+        }
+
+        // 5. อัปโหลดรูปภาพขึ้น Supabase Storage Bucket (queue-images)
+        async function handleImageFileUpload(fileInput, urlInputId, previewBoxId, previewImgId) {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+
+            if (!isAdminAuthenticated) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนอัปโหลดรูปภาพค่ะ');
+                return;
+            }
+
+            showToast('กำลังอัปโหลดรูปภาพขึ้นระบบ...');
+            try {
+                const fileExt = file.name.split('.').pop() || 'png';
+                const fileName = `work_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+
+                const { error: uploadError } = await sb.storage
+                    .from('queue-images')
+                    .upload(fileName, file, { cacheControl: '3600', upsert: false });
+
+                if (uploadError) {
+                    console.error('Upload error:', uploadError);
+                    showToast('อัปโหลดรูปไม่สำเร็จ: ' + uploadError.message);
+                    return;
+                }
+
+                const { data: publicUrlData } = sb.storage
+                    .from('queue-images')
+                    .getPublicUrl(fileName);
+
+                const publicUrl = publicUrlData.publicUrl;
+                document.getElementById(urlInputId).value = publicUrl;
+                updateImagePreviewFromUrl(publicUrl, previewBoxId, previewImgId);
+                showToast('อัปโหลดรูปภาพสำเร็จแล้วค่ะ 🌿');
+            } catch (err) {
+                console.error('Upload exception:', err);
+                showToast('เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ');
+            }
+        }
+
+        function updateImagePreviewFromUrl(url, previewBoxId, previewImgId) {
+            const box = document.getElementById(previewBoxId);
+            const img = document.getElementById(previewImgId);
+            if (url && url.trim() !== '') {
+                img.src = url.trim();
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function clearAttachedImage(urlInputId, fileInputId, previewBoxId) {
+            document.getElementById(urlInputId).value = '';
+            const fileEl = document.getElementById(fileInputId);
+            if (fileEl) fileEl.value = '';
+            document.getElementById(previewBoxId).classList.add('hidden');
+        }
+
+        // 6. ฟังก์ชันจัดการฝั่งลูกค้า
+        function toggleCompletedQueuesView() {
+            isViewingCompletedQueues = !isViewingCompletedQueues;
+            renderCustomerQueues();
+            const msg = isViewingCompletedQueues
+                ? 'แสดงรายการคิวที่ทำเสร็จแล้วค่ะ ✅'
+                : 'กลับสู่รายการคิวที่กำลังดำเนินการค่ะ 🌿';
+            showToast(msg);
+        }
+
+        function openCustomerDetail(id, openImageDirectly = false) {
+            const item = queueList.find(q => q.id === id);
+            if (!item) return;
+
+            document.getElementById('modalQueueBadge').innerText = `คิวที่ ${item.number}`;
+            document.getElementById('modalCustomerName').innerText = item.customerName;
+            document.getElementById('modalSubStatus').innerText = item.subtitle;
+            document.getElementById('modalWorkDuration').innerText = item.workDuration || '2-3 วันทำการ';
+            document.getElementById('modalExpectedDate').innerText = formatThaiDate(item.expectedDate);
+            document.getElementById('modalUpdatedTime').innerText = item.updatedAt || 'วันนี้';
+            document.getElementById('modalStatusBadge').innerText = item.status;
+            
+            const st = getStatusStyle(item.status);
+            document.getElementById('modalStatusBadge').className = `text-xs px-2.5 py-0.5 rounded-full font-medium ${st.badgeBg}`;
+
+            const urgentBadge = document.getElementById('modalUrgentBadge');
+            if (item.isUrgent) {
+                urgentBadge.classList.remove('hidden');
+            } else {
+                urgentBadge.classList.add('hidden');
+            }
+
+            document.getElementById('modalProgressText').innerText = `${item.progress}%`;
+            document.getElementById('modalProgressBar').style.width = `${item.progress}%`;
+            document.getElementById('modalNote').innerText = item.note || 'ไม่มีหมายเหตุเพิ่มเติม';
+
+            const btnViewImg = document.getElementById('modalBtnViewImage');
+            const imgContainer = document.getElementById('modalWorkImageContainer');
+            const imgEl = document.getElementById('modalWorkImageEl');
+
+            if (item.imageUrl && item.imageUrl.trim() !== '') {
+                btnViewImg.classList.remove('hidden');
+                imgEl.src = item.imageUrl.trim();
+                if (openImageDirectly) {
+                    imgContainer.classList.remove('hidden');
+                } else {
+                    imgContainer.classList.add('hidden');
+                }
+            } else {
+                btnViewImg.classList.add('hidden');
+                imgContainer.classList.add('hidden');
+            }
+
+            document.getElementById('customerDetailModal').classList.remove('hidden');
+        }
+
+        function closeCustomerModal() {
+            document.getElementById('customerDetailModal').classList.add('hidden');
+        }
+
+        function toggleCustomerWorkImage() {
+            const imgContainer = document.getElementById('modalWorkImageContainer');
+            imgContainer.classList.toggle('hidden');
+        }
+
+        function formatThaiDate(dateStr) {
+            if (!dateStr) return 'รอกำหนด';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const day = parseInt(parts[2], 10);
+            const month = months[parseInt(parts[1], 10) - 1] || '';
+            const year = parseInt(parts[0], 10) + 543;
+            return `${day} ${month} ${year}`;
+        }
+
+        function formatTimeFromISO(isoStr) {
+            if (!isoStr) return 'วันนี้';
+            try {
+                const d = new Date(isoStr);
+                return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+            } catch {
+                return 'วันนี้';
+            }
+        }
+
+        function copyContactText() {
+            const text = shopConfig.contactText || 'https://www.facebook.com/amphiwa.keawpinta?';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+            }
+            showToast('คัดลอกช่องทางติดต่อร้านนะน๊ะจังเรียบร้อยแล้วค่ะ 🌿');
+        }
+
+        // เปิด-ปิดรับคิวหลังบ้าน (บันทึกลง Supabase)
+        async function toggleAcceptingQueue() {
+            if (!isAdminAuthenticated) return;
+            const newStatus = !shopConfig.isAcceptingQueues;
+            const { error } = await sb
+                .from('shop_settings')
+                .update({ is_accepting_queues: newStatus, updated_at: new Date().toISOString() })
+                .eq('id', 1);
+
+            if (error) {
+                showToast('อัปเดตสถานะร้านไม่สำเร็จ: ' + error.message);
+                return;
+            }
+            shopConfig.isAcceptingQueues = newStatus;
+            updateShopAcceptingStatusUI();
+            showToast(newStatus ? 'เปิดรับคิวหน้าร้านเรียบร้อยแล้วค่ะ 🟢' : 'ปิดรับคิวชั่วคราวเรียบร้อยแล้วค่ะ 🔴');
+        }
+
+        function updateShopAcceptingStatusUI() {
+            const custBadge = document.getElementById('customerShopStatusBadge');
+            const custDot = document.getElementById('customerShopStatusDot');
+            const custText = document.getElementById('customerShopStatusText');
+
+            const adminBtn = document.getElementById('btnToggleAcceptingQueue');
+            const adminDot = document.getElementById('adminAcceptingDot');
+            const adminText = document.getElementById('adminAcceptingText');
+
+            if (shopConfig.isAcceptingQueues) {
+                custBadge.className = 'text-[11px] bg-white px-2.5 py-1 rounded-full text-pinky-600 font-medium border border-pinky-100 shadow-sm flex items-center gap-1 shrink-0';
+                custDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                custText.innerText = 'เปิดรับคิว';
+
+                adminBtn.className = 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer';
+                adminDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                adminText.innerText = 'เปิดรับคิว';
+            } else {
+                custBadge.className = 'text-[11px] bg-rose-50 px-2.5 py-1 rounded-full text-rose-600 font-medium border border-rose-200 shadow-sm flex items-center gap-1 shrink-0';
+                custDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+                custText.innerText = 'ปิดรับคิว';
+
+                adminBtn.className = 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer';
+                adminDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                adminText.innerText = 'ปิดรับคิว';
+            }
+        }
+
+        function getStatusStyle(status) {
+            switch (status) {
+                case 'เสร็จสิ้น':
+                    return {
+                        icon: 'ph-fill ph-check-circle text-emerald-600',
+                        badgeBg: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+                        barColor: 'from-emerald-300 to-emerald-500'
+                    };
+                case 'กำลังทำ':
+                    return {
+                        icon: 'ph-bold ph-spinner-gap animate-spin text-pinky-500',
+                        badgeBg: 'bg-pinky-100 text-pinky-700 border border-pinky-200',
+                        barColor: 'from-pinky-300 to-pinky-500'
+                    };
+                case 'รอดำเนินการ':
+                    return {
+                        icon: 'ph-bold ph-clock text-amber-500',
+                        badgeBg: 'bg-amber-50 text-amber-700 border border-amber-200',
+                        barColor: 'from-amber-300 to-pinky-400'
+                    };
+                default:
+                    return {
+                        icon: 'ph-bold ph-clock text-cocoa-400',
+                        badgeBg: 'bg-gray-100 text-cocoa-600 border border-gray-200',
+                        barColor: 'from-pinky-200 to-pinky-300'
+                    };
+            }
+        }
+
+        // แสดงการ์ดคิวฝั่งลูกค้า
+        function renderCustomerQueues() {
+            const container = document.getElementById('customerQueueCards');
+            const keyword = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+
+            const completedCount = queueList.filter(q => q.status === 'เสร็จสิ้น').length;
+            const activeCount = queueList.filter(q => q.status !== 'เสร็จสิ้น').length;
+
+            const btnCompleted = document.getElementById('btnToggleCompletedQueues');
+            const btnText = document.getElementById('completedBtnText');
+            const btnBadge = document.getElementById('completedBtnBadge');
+            const btnIcon = document.getElementById('completedBtnIcon');
+            const sectionTitle = document.getElementById('queueSectionTitleText');
+
+            if (btnBadge) btnBadge.innerText = completedCount;
+
+            if (isViewingCompletedQueues) {
+                btnCompleted.className = 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-pinky-500 hover:bg-pinky-600 text-white font-medium text-sm border-2 border-pinky-500 shadow-sm transition-all active:scale-95 cursor-pointer';
+                btnIcon.className = 'ph-bold ph-arrow-u-up-left text-white text-base';
+                btnText.innerText = 'กลับดูคิวปัจจุบัน';
+                btnBadge.className = 'px-2 py-0.5 text-[11px] rounded-full bg-white text-pinky-600 font-semibold';
+                if (sectionTitle) sectionTitle.innerText = `คิวที่ทำเสร็จแล้ว (${completedCount} คิว)`;
+            } else {
+                btnCompleted.className = 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-white hover:bg-pinky-50 text-cocoa-800 font-medium text-sm border-2 border-pinky-200 shadow-sm transition-all active:scale-95 cursor-pointer';
+                btnIcon.className = 'ph-bold ph-check-circle text-emerald-600 text-base';
+                btnText.innerText = 'คิวที่ทำเสร็จแล้ว';
+                btnBadge.className = 'px-2 py-0.5 text-[11px] rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200';
+                if (sectionTitle) sectionTitle.innerText = `รายการคิวที่กำลังดำเนินการ (${activeCount} คิว)`;
+            }
+
+            const filtered = queueList.filter(item => {
+                const matchTab = isViewingCompletedQueues
+                    ? item.status === 'เสร็จสิ้น'
+                    : item.status !== 'เสร็จสิ้น';
+                if (!matchTab) return false;
+                if (!keyword) return true;
+                return String(item.number).includes(keyword) ||
+                       item.customerName.toLowerCase().includes(keyword) ||
+                       item.status.toLowerCase().includes(keyword);
+            });
+
+            if (filtered.length === 0) {
+                const emptyText = keyword
+                    ? 'ไม่พบหมายเลขคิวที่ค้นหาในหมวดนี้ค่ะ'
+                    : (isViewingCompletedQueues ? 'ยังไม่มีรายการคิวที่ทำเสร็จแล้วค่ะ' : 'ยังไม่มีคิวที่กำลังรอหรือกำลังทำในขณะนี้ค่ะ 🌿');
+                container.innerHTML = `
+                    <div class="bg-pinky-50/50 rounded-3xl p-8 text-center cute-border">
+                        <i class="ph-duotone ph-plant text-3xl text-pinky-400 mb-2"></i>
+                        <p class="text-sm font-medium text-cocoa-600">${emptyText}</p>
+                        ${keyword ? `<button type="button" onclick="clearSearch()" class="mt-2 text-xs text-pinky-600 underline cursor-pointer">ล้างคำค้นหา</button>` : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                const st = getStatusStyle(item.status);
+                const showBar = item.status !== 'เสร็จสิ้น' || item.showProgressBar;
+
+                return `
+                    <div class="bg-white hover:bg-pinky-50/30 rounded-3xl p-3.5 sm:p-4 cute-border shadow-card transition-all flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                            <div class="w-14 h-16 sm:w-16 sm:h-16 rounded-2xl bg-pinky-50 border border-pinky-100 flex flex-col items-center justify-center shrink-0 relative">
+                                <span class="text-[10px] text-cocoa-600 font-medium">คิวที่</span>
+                                <span class="font-cute font-bold text-xl sm:text-2xl text-cocoa-800 leading-none mt-0.5">${item.number}</span>
+                            </div>
+
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <i class="${st.icon} text-base shrink-0"></i>
+                                    <span class="font-semibold text-xs sm:text-sm text-cocoa-800 truncate">สถานะ: ${item.status}</span>
+                                    ${item.isUrgent ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[10px] font-semibold flex items-center gap-0.5"><i class="ph-fill ph-lightning"></i> คิวเร่ง</span>` : ''}
+                                </div>
+                                <p class="text-xs text-cocoa-600 truncate">${item.subtitle} <span class="text-cocoa-400">• ${item.customerName}</span></p>
+                                
+                                ${showBar ? `
+                                <div class="flex items-center gap-2 pt-0.5 max-w-[220px]">
+                                    <div class="flex-1 h-2 bg-pinky-50 rounded-full overflow-hidden border border-pinky-100">
+                                        <div class="h-full bg-gradient-to-r ${st.barColor} rounded-full transition-all duration-500" style="width: ${item.progress}%"></div>
+                                    </div>
+                                    <span class="text-[11px] font-semibold text-cocoa-600">${item.progress}%</span>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${item.imageUrl ? `
+                            <button type="button" onclick="openCustomerDetail(${item.id}, true)" title="กดดูรูปภาพงานที่อัปเดต" class="w-8 h-8 rounded-full bg-pinky-100/85 hover:bg-pinky-400 text-pinky-600 hover:text-white flex items-center justify-center transition-all shadow-2xs cursor-pointer">
+                                <i class="ph-fill ph-image text-sm"></i>
+                            </button>
+                            ` : ''}
+                            <button type="button" onclick="openCustomerDetail(${item.id}, false)" class="px-3 sm:px-3.5 py-2 rounded-full bg-pinky-50 hover:bg-pinky-400 text-cocoa-800 hover:text-white border border-pinky-200 text-xs font-medium transition-all flex items-center gap-1 shadow-2xs cursor-pointer">
+                                <span>ดูรายละเอียด</span>
+                                <i class="ph-bold ph-caret-right text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 7. จัดการหน้าแอดมิน (CRUD เชื่อม Supabase จริง)
+        function renderAdminPanel() {
+            const selectEl = document.getElementById('quickSelectQueue');
+            if (selectEl) {
+                if (queueList.length === 0) {
+                    selectEl.innerHTML = `<option value="">-- ยังไม่มีรายการคิว (กดปุ่มเพิ่มคิวใหม่ด้านล่าง) --</option>`;
+                } else {
+                    selectEl.innerHTML = queueList.map(q => `
+                        <option value="${q.id}">คิวที่ ${q.number} (${q.customerName}) - [${q.status}]</option>
+                    `).join('');
+                    syncQuickUpdateForm();
+                }
+            }
+
+            const tableBody = document.getElementById('adminQueueTableBody');
+            if (tableBody) {
+                if (queueList.length === 0) {
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="3" class="py-8 text-center text-cocoa-400 text-xs">
+                                ยังไม่มีข้อมูลคิวในฐานข้อมูล กด "+ เพิ่มคิวใหม่" เพื่อเริ่มต้นใช้งานค่ะ
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    tableBody.innerHTML = queueList.map(q => {
+                        const st = getStatusStyle(q.status);
+                        return `
+                            <tr class="hover:bg-pinky-50/40 transition-all">
+                                <td class="py-3 px-4 font-semibold text-cocoa-800">
+                                    ${q.number} <span class="font-normal text-xs text-cocoa-600 block sm:inline">${q.customerName}</span>
+                                    ${q.isUrgent ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-600 font-bold">เร่งด่วน</span>' : ''}
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium ${st.badgeBg} inline-flex items-center gap-1">
+                                        ${q.status} (${q.progress}%)
+                                    </span>
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    <button type="button" onclick="openAdminEditModal(${q.id})" class="px-3 py-1.5 rounded-xl bg-pinky-100 hover:bg-pinky-500 text-pinky-700 hover:text-white text-xs font-medium transition-all shadow-2xs cursor-pointer">
+                                        ดู/แก้ไข
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+            updateAllStatsUI();
+        }
+
+        function syncQuickUpdateForm() {
+            const selectId = document.getElementById('quickSelectQueue').value;
+            const q = queueList.find(item => item.id == selectId);
+            if (!q) return;
+
+            document.getElementById('quickSelectStatus').value = q.status;
+            document.getElementById('quickProgressRange').value = q.progress;
+            document.getElementById('quickProgressLabel').innerText = q.progress + '%';
+            document.getElementById('quickProgressLabelDesktop').innerText = q.progress + '%';
+            document.getElementById('quickUpdateDetail').value = q.note || '';
+            document.getElementById('quickUpdateImageUrl').value = q.imageUrl || '';
+            updateImagePreviewFromUrl(q.imageUrl || '', 'quickImagePreviewBox', 'quickImagePreviewImg');
+        }
+
+        function autoAdjustProgressByStatus() {
+            const status = document.getElementById('quickSelectStatus').value;
+            let val = 0;
+            if (status === 'เสร็จสิ้น') val = 100;
+            else if (status === 'กำลังทำ') val = 50;
+            else if (status === 'รอดำเนินการ') val = 10;
+            else val = 0;
+
+            document.getElementById('quickProgressRange').value = val;
+            document.getElementById('quickProgressLabel').innerText = val + '%';
+            document.getElementById('quickProgressLabelDesktop').innerText = val + '%';
+        }
+
+        async function applyQuickStatusUpdate() {
+            if (!isAdminAuthenticated) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนแก้ไขข้อมูลค่ะ');
+                return;
+            }
+            const selectId = document.getElementById('quickSelectQueue').value;
+            const q = queueList.find(item => item.id == selectId);
+            if (!q) {
+                showToast('กรุณาเลือกคิวก่อนอัปเดตค่ะ');
+                return;
+            }
+
+            const newStatus = document.getElementById('quickSelectStatus').value;
+            const newProgress = Number(document.getElementById('quickProgressRange').value);
+            const newNote = document.getElementById('quickUpdateDetail').value.trim();
+            const newImageUrl = document.getElementById('quickUpdateImageUrl').value.trim();
+
+            let newSubtitle = 'รอการเรียก';
+            if (newStatus === 'เสร็จสิ้น') newSubtitle = 'ดำเนินการแล้ว';
+            else if (newStatus === 'กำลังทำ') newSubtitle = 'กำลังดำเนินการตอนนี้';
+            else if (newStatus === 'รอดำเนินการ') newSubtitle = 'รอคิว (ลำดับถัดไป)';
+
+            const btn = document.getElementById('btnApplyQuickUpdate');
+            btn.disabled = true;
+            btn.innerText = 'กำลังบันทึก...';
+
+            const { error } = await sb
+                .from('queues')
+                .update({
+                    status: newStatus,
+                    subtitle: newSubtitle,
+                    progress: newProgress,
+                    note: newNote,
+                    image_url: newImageUrl,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', q.id);
+
+            btn.disabled = false;
+            btn.innerText = 'อัปเดตสถานะ';
+
+            if (error) {
+                showToast('บันทึกไม่สำเร็จ: ' + error.message);
+                return;
+            }
+
+            await loadQueuesFromDB();
+            renderAdminPanel();
+            renderCustomerQueues();
+            showToast(`อัปเดตสถานะคิวที่ ${q.number} เรียบร้อยแล้วค่ะ 🌿`);
+        }
+
+        // Modal จัดการคิวแอดมิน (เพิ่ม/แก้ไข)
+        function openAddQueueModal() {
+            document.getElementById('adminModalTitle').innerText = 'เพิ่มคิวใหม่เข้าระบบ';
+            document.getElementById('editQueueId').value = '';
+            document.getElementById('editQueueNumber').value = (queueList.length > 0 ? Math.max(...queueList.map(q => q.number)) + 1 : 1);
+            document.getElementById('editQueueStatus').value = 'รอคิว';
+            document.getElementById('editQueueUrgent').checked = false;
+            document.getElementById('editCustomerName').value = '';
+            document.getElementById('editWorkDuration').value = '2-3 วันทำการ';
+            document.getElementById('editExpectedDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('editQueueSubtitle').value = 'รอการเรียก';
+            document.getElementById('editQueueProgress').value = 0;
+            document.getElementById('editModalPercentText').innerText = '0%';
+            document.getElementById('editQueueNote').value = 'รับคิวเข้าสู่ระบบเรียบร้อยแล้วค่ะ';
+            document.getElementById('editQueueImageUrl').value = '';
+            document.getElementById('editImagePreviewBox').classList.add('hidden');
+            document.getElementById('btnDeleteQueue').classList.add('hidden');
+
+            document.getElementById('adminEditModal').classList.remove('hidden');
+        }
+
+        function openAdminEditModal(id) {
+            const q = queueList.find(item => item.id === id);
+            if (!q) return;
+
+            document.getElementById('adminModalTitle').innerText = `แก้ไขข้อมูลคิวที่ ${q.number}`;
+            document.getElementById('editQueueId').value = q.id;
+            document.getElementById('editQueueNumber').value = q.number;
+            document.getElementById('editQueueStatus').value = q.status;
+            document.getElementById('editQueueUrgent').checked = !!q.isUrgent;
+            document.getElementById('editCustomerName').value = q.customerName;
+            document.getElementById('editWorkDuration').value = q.workDuration || '2-3 วันทำการ';
+            document.getElementById('editExpectedDate').value = q.expectedDate || '';
+            document.getElementById('editQueueSubtitle').value = q.subtitle;
+            document.getElementById('editQueueProgress').value = q.progress;
+            document.getElementById('editModalPercentText').innerText = q.progress + '%';
+            document.getElementById('editQueueNote').value = q.note || '';
+            document.getElementById('editQueueImageUrl').value = q.imageUrl || '';
+            
+            updateImagePreviewFromUrl(q.imageUrl || '', 'editImagePreviewBox', 'editImagePreviewImg');
+            document.getElementById('btnDeleteQueue').classList.remove('hidden');
+
+            document.getElementById('adminEditModal').classList.remove('hidden');
+        }
+
+        function closeAdminEditModal() {
+            document.getElementById('adminEditModal').classList.add('hidden');
+        }
+
+        function handleEditModalStatusChange() {
+            const status = document.getElementById('editQueueStatus').value;
+            let val = 0;
+            if (status === 'เสร็จสิ้น') val = 100;
+            else if (status === 'กำลังทำ') val = 50;
+            else if (status === 'รอดำเนินการ') val = 10;
+            else val = 0;
+
+            document.getElementById('editQueueProgress').value = val;
+            document.getElementById('editModalPercentText').innerText = val + '%';
+        }
+
+        async function saveAdminModalQueue() {
+            if (!isAdminAuthenticated) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนบันทึกข้อมูลค่ะ');
+                return;
+            }
+
+            const editId = document.getElementById('editQueueId').value;
+            const payload = {
+                queue_number: Number(document.getElementById('editQueueNumber').value) || 1,
+                status: document.getElementById('editQueueStatus').value,
+                is_urgent: document.getElementById('editQueueUrgent').checked,
+                customer_name: document.getElementById('editCustomerName').value.trim() || 'ลูกค้าทั่วไป',
+                work_duration: document.getElementById('editWorkDuration').value.trim(),
+                expected_date: document.getElementById('editExpectedDate').value || null,
+                subtitle: document.getElementById('editQueueSubtitle').value.trim() || 'รอคิว',
+                progress: Number(document.getElementById('editQueueProgress').value),
+                note: document.getElementById('editQueueNote').value.trim(),
+                image_url: document.getElementById('editQueueImageUrl').value.trim(),
+                show_progress_bar: true,
+                updated_at: new Date().toISOString()
+            };
+
+            const btnSave = document.getElementById('btnSaveAdminModal');
+            btnSave.disabled = true;
+            btnSave.innerText = 'กำลังบันทึก...';
+
+            let errorResult = null;
+
+            if (editId) {
+                const { error } = await sb
+                    .from('queues')
+                    .update(payload)
+                    .eq('id', editId);
+                errorResult = error;
+            } else {
+                const { error } = await sb
+                    .from('queues')
+                    .insert([payload]);
+                errorResult = error;
+            }
+
+            btnSave.disabled = false;
+            btnSave.innerText = 'บันทึกข้อมูล';
+
+            if (errorResult) {
+                showToast('บันทึกไม่สำเร็จ: ' + errorResult.message);
+                return;
+            }
+
+            // อัปเดตยอดคิวรวมอัตโนมัติถ้าจำนวนคิวในระบบมากกว่าที่ตั้งไว้
+            const nextTotal = Math.max(shopConfig.totalQueuesCount, payload.queue_number);
+            if (nextTotal > shopConfig.totalQueuesCount) {
+                shopConfig.totalQueuesCount = nextTotal;
+                document.getElementById('settingTotalQueues').value = nextTotal;
+                await sb.from('shop_settings').update({ total_queues_count: nextTotal }).eq('id', 1);
+            }
+
+            closeAdminEditModal();
+            await loadQueuesFromDB();
+            renderAdminPanel();
+            renderCustomerQueues();
+            showToast(editId ? `บันทึกการแก้ไขคิวที่ ${payload.queue_number} เรียบร้อยแล้วค่ะ ✨` : `เพิ่มคิวใหม่หมายเลข ${payload.queue_number} สำเร็จค่ะ 🌿`);
+        }
+
+        async function deleteCurrentQueue() {
+            if (!isAdminAuthenticated) return;
+            const editId = document.getElementById('editQueueId').value;
+            if (!editId) return;
+
+            const { error } = await sb
+                .from('queues')
+                .delete()
+                .eq('id', editId);
+
+            if (error) {
+                showToast('ลบคิวไม่สำเร็จ: ' + error.message);
+                return;
+            }
+
+            closeAdminEditModal();
+            await loadQueuesFromDB();
+            renderAdminPanel();
+            renderCustomerQueues();
+            showToast('ลบคิวออกจากระบบเรียบร้อยแล้วค่ะ');
+        }
+
+        // 8. อัปเดตตัวเลขสถิติและรูปภาพหน้าร้าน
+        function updateAllStatsUI() {
+            const doingQueues = queueList.filter(q => q.status === 'กำลังทำ');
+            const doneInList = queueList.filter(q => q.status === 'เสร็จสิ้น').length;
+            const totalDisplay = Math.max(shopConfig.totalQueuesCount, queueList.length);
+            
+            const activeQueue = doingQueues[0] || queueList.find(q => q.status === 'รอดำเนินการ') || queueList[0];
+            const activeQueueNum = activeQueue ? activeQueue.number : '-';
+
+            document.getElementById('statTotalQueues').innerText = `${totalDisplay} คิว`;
+            document.getElementById('labelTotalCount').innerText = `(ทั้งหมด ${totalDisplay} คิว)`;
+            document.getElementById('statCurrentDoingText').innerText = `คิวที่ ${activeQueueNum} / ${totalDisplay}`;
+            
+            const displayPercent = activeQueue ? activeQueue.progress : shopConfig.overallProgressPercent;
+            document.getElementById('statOverallProgressBar').style.width = `${displayPercent}%`;
+            document.getElementById('statOverallPercent').innerText = `${displayPercent}%`;
+
+            document.getElementById('adminStatTotal').innerText = totalDisplay;
+            document.getElementById('adminStatDoing').innerText = doingQueues.length;
+            document.getElementById('adminStatDone').innerText = shopConfig.doneBaseCount + doneInList;
+
+            // อัปเดตชื่อร้าน โลโก้ แบนเนอร์ และลิงก์ติดต่อ
+            document.querySelectorAll('.site-name-text').forEach(el => {
+                el.innerText = shopConfig.siteName;
+            });
+            document.title = `${shopConfig.siteName} - ระบบตรวจสอบและจัดการคิว`;
+
+            const subTitleEl = document.getElementById('headerSubtitleDisplay');
+            if (subTitleEl) subTitleEl.innerText = shopConfig.headerSubtitle;
+
+            ['customerHeaderLogo', 'adminHeaderLogo', 'drawerLogoImg'].forEach(id => {
+                const img = document.getElementById(id);
+                if (img && shopConfig.logoUrl) img.src = shopConfig.logoUrl;
+            });
+
+            const bannerImgEl = document.getElementById('mainBannerFullImg');
+            if (bannerImgEl && shopConfig.bannerImgUrl) bannerImgEl.src = shopConfig.bannerImgUrl;
+
+            const contactEl = document.getElementById('contactInfoDisplay');
+            if (contactEl) contactEl.innerText = shopConfig.contactText;
+
+            const contactBtn = document.getElementById('contactLinkBtn');
+            if (contactBtn) {
+                if (shopConfig.contactText.startsWith('http')) {
+                    contactBtn.href = shopConfig.contactText;
+                    contactBtn.classList.remove('hidden');
+                } else {
+                    contactBtn.classList.add('hidden');
+                }
+            }
+
+            updateShopAcceptingStatusUI();
+        }
+
+        // บันทึกการตั้งค่าร้านค้าหลังบ้านลง Supabase
+        async function saveSiteSettings() {
+            if (!isAdminAuthenticated) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนบันทึกการตั้งค่าค่ะ');
+                return;
+            }
+
+            const newSettings = {
+                id: 1,
+                site_name: document.getElementById('settingSiteName').value.trim() || 'นะน๊ะจัง',
+                header_subtitle: document.getElementById('settingHeaderSubtitle').value.trim() || 'เช็คสถานะคิวงานเรียลไทม์ 🌿',
+                total_queues_count: Number(document.getElementById('settingTotalQueues').value) || 0,
+                done_base_count: Number(document.getElementById('settingDoneBaseCount').value) || 0,
+                logo_url: document.getElementById('settingLogoUrl').value.trim() || 'https://i.postimg.cc/wMLyB7zq/mi-m-ch-x-39-20261126184835.png',
+                banner_img_url: document.getElementById('settingBannerImgUrl').value.trim() || 'https://i.postimg.cc/NjBW9r18/mi-m-ch-x-39-20261127160405.png',
+                contact_text: document.getElementById('settingContact').value.trim() || 'https://www.facebook.com/amphiwa.keawpinta?',
+                updated_at: new Date().toISOString()
+            };
+
+            const btn = document.getElementById('btnSaveSiteSettings');
+            btn.disabled = true;
+            btn.innerText = 'กำลังบันทึก...';
+
+            const { error } = await sb
+                .from('shop_settings')
+                .upsert(newSettings, { onConflict: 'id' });
+
+            btn.disabled = false;
+            btn.innerText = 'บันทึกการตั้งค่าหน้าร้าน';
+
+            if (error) {
+                showToast('บันทึกการตั้งค่าไม่สำเร็จ: ' + error.message);
+                return;
+            }
+
+            await loadShopSettingsFromDB();
+            updateAllStatsUI();
+            showToast('บันทึกข้อมูลตั้งค่าหน้าร้านลงฐานข้อมูลเรียบร้อยแล้วค่ะ ✨');
+        }
+
+        // 9. การควบคุมเมนูและ UI ทั่วไป
+        function toggleDrawer(open) {
+            const drawer = document.getElementById('sideDrawer');
+            const backdrop = document.getElementById('drawerBackdrop');
+
+            if (open) {
+                backdrop.classList.remove('hidden');
+                setTimeout(() => backdrop.classList.remove('opacity-0'), 10);
+                drawer.classList.remove('-translate-x-full');
+            } else {
+                backdrop.classList.add('opacity-0');
+                drawer.classList.add('-translate-x-full');
+                setTimeout(() => backdrop.classList.add('hidden'), 300);
+            }
+        }
+
+        function navigateCustomerMenu(target) {
+            switchViewMode('customer');
+            toggleDrawer(false);
+
+            const secOverview = document.getElementById('sectionBanner');
+            const secQueue = document.getElementById('sectionQueueList');
+            const secContact = document.getElementById('sectionContact');
+
+            ['menuOverview', 'menuQueueList', 'menuContact'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) btn.classList.remove('bg-pinky-100/80', 'text-pinky-600');
+            });
+
+            if (target === 'overview') {
+                const m = document.getElementById('menuOverview');
+                if (m) m.classList.add('bg-pinky-100/80', 'text-pinky-600');
+                secOverview.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else if (target === 'queuelist') {
+                isViewingCompletedQueues = false;
+                renderCustomerQueues();
+                const m = document.getElementById('menuQueueList');
+                if (m) m.classList.add('bg-pinky-100/80', 'text-pinky-600');
+                secQueue.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else if (target === 'contact') {
+                const m = document.getElementById('menuContact');
+                if (m) m.classList.add('bg-pinky-100/80', 'text-pinky-600');
+                secContact.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function switchViewMode(mode) {
+            const custView = document.getElementById('customerView');
+            const admView = document.getElementById('adminView');
+
+            if (mode === 'admin') {
+                if (!isAdminAuthenticated) {
+                    openAdminLoginModal();
+                    return;
+                }
+                custView.classList.add('hidden');
+                admView.classList.remove('hidden');
+                renderAdminPanel();
+            } else {
+                admView.classList.add('hidden');
+                custView.classList.remove('hidden');
+                renderCustomerQueues();
+            }
+        }
+
+        function toggleSearchBox() {
+            const box = document.getElementById('searchBoxContainer');
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) {
+                document.getElementById('searchInput').focus();
+            }
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            renderCustomerQueues();
+        }
+
+        function toggleAdminMenuBox() {
+            document.getElementById('adminSubMenuBox').classList.toggle('hidden');
+        }
+
+        function scrollToAdminSection(secId) {
+            const el = document.getElementById(secId);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessageText').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        window.onload = function () {
+            initAppData();
+        };
+    </script>
+</body>
+</html>
